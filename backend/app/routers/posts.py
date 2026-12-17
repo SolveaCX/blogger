@@ -194,6 +194,7 @@ def upsert_template_article_post(
         slug=article.slug,
         author_id=author_id,
     )
+    original_published_at = existing.published_at if existing else None
     sanitized_html = sanitize_html_fragment(article.html_content)
     sanitized_markdown = clean_article_markdown(article.markdown_content) if article.markdown_content else sanitized_html
     post.title = article.title
@@ -210,6 +211,8 @@ def upsert_template_article_post(
     post.category_id = article.category_id
     post.status = "draft"
     sync_publish_state(post, "draft")
+    if original_published_at is not None:
+        post.published_at = original_published_at
     db.add(post)
     db.flush()
     return post, ("updated" if existing else "created")
@@ -369,6 +372,7 @@ def _apply_generated_translations(
             )
             continue
 
+        original_published_at = existing.published_at if existing else None
         translated = translated_by_language[item.language]
         post = existing or models.Post(
             site_id=site.id,
@@ -391,6 +395,8 @@ def _apply_generated_translations(
         post.author_display_name = source_article.author_display_name
         post.category_id = source_article.category_id
         sync_publish_state(post, post.status)
+        if original_published_at is not None:
+            post.published_at = original_published_at
         db.add(post)
         db.flush()
         changed_posts.append(post)
