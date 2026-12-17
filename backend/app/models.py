@@ -114,3 +114,21 @@ class Post(TimestampMixin, Base):
     site: Mapped[Site] = relationship(back_populates="posts")
     category: Mapped[Category | None] = relationship(back_populates="posts")
     author: Mapped[User] = relationship(back_populates="posts")
+
+
+class TranslationJob(TimestampMixin, Base):
+    """Durable preparation receipt. Generated text is not public until accepted."""
+    __tablename__ = "translation_jobs"
+    __table_args__ = (UniqueConstraint("site_id", "request_key", name="uq_translation_job_request"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    site_id: Mapped[str] = mapped_column(ForeignKey("sites.id", ondelete="CASCADE"), nullable=False)
+    author_id: Mapped[str] = mapped_column(ForeignKey("users.id"), nullable=False)
+    request_key: Mapped[str] = mapped_column(String(160), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="queued", nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, nullable=False)
+    snapshots: Mapped[dict] = mapped_column(JSON, nullable=False)
+    generated: Mapped[dict | None] = mapped_column(JSON)
+    result: Mapped[dict | None] = mapped_column(JSON)
+    error: Mapped[str | None] = mapped_column(String(240))
