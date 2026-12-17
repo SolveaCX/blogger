@@ -40,3 +40,12 @@ production source modifications and image under a rollback tag before replacing
 only the API service. No admin, gateway, authentication, pricing or model routes
 need deployment changes. Check health, authenticated job routes and post identity
 before continuing existing translation work.
+
+
+## Bounded backfill worker
+
+`backend/scripts/translation_backfill_worker.py --scope scope.json --workers 6` can drain a separately reviewed exact whitelist alongside the API workers. Scope contains only `site_id` and unique `request_keys`. It never publishes posts, retries an unknown/running job, or changes jobs outside that site and whitelist. The existing atomic queued claim prevents duplicate provider calls when the API also sees a job.
+
+SIGTERM stops new claims and lets started requests finish. Safe per-phase receipts contain status, machine request IDs, integer token usage and nullable cost; no payload, endpoint, credential or raw provider response is logged. Three unknown failures in the rolling six terminal outcomes stop extra claims, drain in-flight work and exit 2. Inspect receipts and reconcile upstream before continuing; exit 0 alone does not mean every scoped job was generated, because an API worker may still own running jobs.
+
+Deploy as a one-off container using the exact running API image plus this one script, with a read-only scope mount and existing service environment. Do not restart the live API or interrupt its running translations to add a worker. Record the script revision, image ID, manifest digest, container ID and terminal counts.
